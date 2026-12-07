@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { clockTime, detail, intensityText, nowStatus, formatPercent, frameLabel, headline, nextIndex, tone } from "./forecast";
+import { clockTime, detail, nowStatus, formatPercent, frameLabel, headline, nextIndex, tone } from "./forecast";
 
 const base = { probability: 0.5, raining_now: false, eta_minutes: null, intensity: "none" as const };
 
@@ -22,12 +22,19 @@ describe("tone", () => {
 });
 
 describe("headline", () => {
-  it("says it is raining when it is, whatever the number", () => {
-    expect(headline({ ...base, raining_now: true, probability: 0.2 })).toBe("עכשיו יורד גשם");
+  it("says whether ongoing rain is expected to continue", () => {
+    expect(headline({ ...base, raining_now: true, probability: 0.97, p_15_30: 0.8 })).toBe("צפוי שהגשם יימשך");
+    expect(headline({ ...base, raining_now: true, probability: 0.97, p_15_30: 0.8, intensity: "moderate" })).toBe(
+      "צפוי שהגשם יימשך בעוצמה בינונית",
+    );
+    expect(headline({ ...base, raining_now: true, probability: 0.97, p_15_30: 0.1 })).toBe("צפוי שהגשם יפסק");
   });
   it("grades by probability", () => {
     expect(headline({ ...base, probability: 0.85 })).toBe("צפוי גשם");
     expect(headline({ ...base, probability: 0.5 })).toBe("יכול להיות שיירד גשם");
+    expect(headline({ ...base, probability: 0.85, intensity: "heavy" })).toBe("צפוי גשם חזק");
+    expect(headline({ ...base, probability: 0.5, intensity: "light" })).toBe("יכול להיות שיירד גשם קל");
+    expect(headline({ ...base, probability: 0.2, intensity: "light" })).toBe("לא סביר שיירד גשם");
     expect(headline({ ...base, probability: 0.2 })).toBe("לא סביר שיירד גשם");
     expect(headline({ ...base, probability: 0.03 })).toBe("לא צפוי גשם");
   });
@@ -48,15 +55,6 @@ describe("detail", () => {
   });
   it("describes ongoing rain", () => {
     expect(detail({ ...base, raining_now: true, intensity: "heavy" })).toBeNull();
-  });
-});
-
-describe("intensityText", () => {
-  it("names the expected strength", () => {
-    expect(intensityText({ ...base, intensity: "light" })).toBe("עוצמה צפויה: קלה");
-    expect(intensityText({ ...base, intensity: "moderate" })).toBe("עוצמה צפויה: בינונית");
-    expect(intensityText({ ...base, raining_now: true, intensity: "heavy" })).toBe("עוצמה צפויה: חזקה");
-    expect(intensityText({ ...base, intensity: "none" })).toBeNull();
   });
 });
 

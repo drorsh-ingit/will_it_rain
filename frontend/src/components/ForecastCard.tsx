@@ -1,5 +1,5 @@
 import type { Forecast } from "../api";
-import { clockTime, detail, formatPercent, headline, intensityText, nowStatus, tone } from "../lib/forecast";
+import { clockTime, detail, formatPercent, headline, nowStatus, tone } from "../lib/forecast";
 
 const toneText = { rain: "text-rain", maybe: "text-maybe", dry: "text-dry" } as const;
 const strengthChip = {
@@ -37,7 +37,6 @@ export default function ForecastCard({ forecast }: { forecast: Forecast }) {
     return <p className="text-sm">המקום הזה מחוץ לטווח המכ"ם הישראלי, ולכן אין לו תחזית.</p>;
   }
   const extra = detail(forecast);
-  const strength = intensityText(forecast);
   const now = nowStatus(forecast);
   return (
     <>
@@ -57,11 +56,6 @@ export default function ForecastCard({ forecast }: { forecast: Forecast }) {
       </div>
       <div className="min-w-0 flex-1">
         <p className="font-semibold">{headline(forecast)}</p>
-        {strength && (
-          <span className={`mt-1 inline-block rounded-full px-2.5 py-0.5 text-xs font-semibold ${strengthChip[forecast.intensity]}`}>
-            {strength}
-          </span>
-        )}
         {extra && <p className="mt-1 text-xs text-mist">{extra}</p>}
         <div className="mt-2 flex gap-2">
           <Window label="15 דק׳ קרובות" p={forecast.p_0_15} />
