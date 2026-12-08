@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import type { Forecast } from "../api";
 import { clockTime, detail, formatPercent, headline, nowStatus, tone } from "../lib/forecast";
 
@@ -10,9 +11,9 @@ const strengthChip = {
 } as const;
 const toneBar = { rain: "bg-rain", maybe: "bg-maybe", dry: "bg-dry" } as const;
 
-function Window({ label, p }: { label: string; p: number }) {
+function Window({ label, p }: { label: ReactNode; p: number }) {
   return (
-    <div className="flex-1 rounded-xl bg-deep p-2.5">
+    <div className="min-w-0 rounded-xl bg-deep p-2.5">
       <div className="flex items-baseline justify-between gap-2">
         <span className="text-xs whitespace-nowrap text-mist">{label}</span>
         <span className="text-sm font-semibold tabular-nums">{formatPercent(p)}</span>
@@ -57,11 +58,19 @@ export default function ForecastCard({ forecast }: { forecast: Forecast }) {
       <div className="min-w-0 flex-1">
         <p className="font-semibold">{headline(forecast)}</p>
         {extra && <p className="mt-1 text-xs text-mist">{extra}</p>}
-        <div className="mt-2 flex gap-2">
-          <Window label="15 דק׳ קרובות" p={forecast.p_0_15} />
-          <Window label="דקות 15–30" p={forecast.p_15_30} />
-        </div>
       </div>
+    </div>
+    <div className="mt-3 grid grid-cols-2 gap-2">
+      <Window label="15 דק׳ קרובות" p={forecast.p_0_15} />
+      {/* the range is isolated left-to-right so the bidi algorithm doesn't flip it to "30–15" */}
+      <Window
+        label={
+          <>
+            דקות <bdi dir="ltr">15–30</bdi>
+          </>
+        }
+        p={forecast.p_15_30}
+      />
     </div>
     </>
   );

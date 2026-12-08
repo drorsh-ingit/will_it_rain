@@ -18,6 +18,8 @@ export default function MapView({ frames, index, point, onPick }: Props) {
   const marker = useRef<L.CircleMarker | null>(null);
   const pick = useRef(onPick);
   pick.current = onPick;
+  const pointRef = useRef<Props["point"]>(null);
+  const pointSetAt = useRef(0);
 
   useEffect(() => {
     if (!container.current) return;
@@ -27,7 +29,16 @@ export default function MapView({ frames, index, point, onPick }: Props) {
     }).addTo(m);
     m.on("click", (e) => pick.current(e.latlng.lat, e.latlng.lng));
     map.current = m;
+    // The container changes size when the forecast card appears or the phone rotates; Leaflet caches its
+    // size, so tell it, and keep a freshly chosen place centred while the layout settles.
+    const observer = new ResizeObserver(() => {
+      m.invalidateSize({ pan: false });
+      const p = pointRef.current;
+      if (p && Date.now() - pointSetAt.current < 3000) m.setView([p.lat, p.lon], m.getZoom(), { animate: false });
+    });
+    observer.observe(container.current);
     return () => {
+      observer.disconnect();
       m.remove();
       map.current = null;
       overlay.current = null;
@@ -52,11 +63,14 @@ export default function MapView({ frames, index, point, onPick }: Props) {
     if (!m) return;
     marker.current?.remove();
     marker.current = null;
+    pointRef.current = point;
+    pointSetAt.current = Date.now();
     if (!point) return;
     marker.current = L.circleMarker([point.lat, point.lon], {
       radius: 8, color: "#ffffff", weight: 2, fillColor: "#4cc2ff", fillOpacity: 1,
     }).addTo(m);
-    m.setView([point.lat, point.lon], Math.max(m.getZoom(), 10));
+    m.invalidateSize({ pan: false });
+    m.setView([point.lat, point.lon], Math.max(m.getZoom(), 10), { animate: false });
   }, [point]);
 
   return <div ref={container} dir="ltr" className="h-full w-full" aria-label='מפת מכ"ם גשם' />;

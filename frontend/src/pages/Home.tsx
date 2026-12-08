@@ -14,6 +14,7 @@ import {
 import ForecastCard, { RadarStamp } from "../components/ForecastCard";
 import MapView from "../components/MapView";
 import { clockTime, frameLabel, nextIndex } from "../lib/forecast";
+import { loadLastPlace, saveLastPlace } from "../lib/storage";
 
 const PLAY_INTERVAL_MS = 450;
 const REFRESH_MS = 60_000;
@@ -30,6 +31,9 @@ export default function Home() {
   const [index, setIndex] = useState(0);
   const [playing, setPlaying] = useState(true);
   const skipSuggest = useRef(false);
+  const selectedRef = useRef<Selected | null>(null);
+  selectedRef.current = selected;
+  const hasFrames = useRef(false);
 
   // Autocomplete
   useEffect(() => {
@@ -51,25 +55,51 @@ export default function Home() {
     };
   }, [query]);
 
-  // Radar frames, refreshed every minute
+  // Keep the radar and the chosen place's forecast current while the page stays open.
   useEffect(() => {
     let cancelled = false;
-    const load = () =>
+    const refresh = () => {
       getFrames()
         .then((data) => {
           if (cancelled) return;
           data.frames.forEach((f) => {
             new Image().src = f.url; // warm the cache so the animation is smooth
           });
+          hasFrames.current = true;
           setFrames(data);
         })
-        .catch((err) => !cancelled && setError(err.message));
-    load();
-    const timer = setInterval(load, REFRESH_MS);
+        .catch((err) => !cancelled && !hasFrames.current && setError(err.message));
+      const current = selectedRef.current;
+      if (current) {
+        getForecast(current.place.lat, current.place.lon)
+          .then((forecast) => {
+            if (!cancelled) setSelected((s) => (s && s.place === current.place ? { ...s, forecast } : s));
+          })
+          .catch(() => {
+            /* keep showing the last forecast; the next refresh will retry */
+          });
+      }
+    };
+    refresh();
+    const timer = setInterval(refresh, REFRESH_MS);
+    // Phones pause timers in the background: catch up as soon as the page is visible again.
+    const onVisible = () => document.visibilityState === "visible" && refresh();
+    document.addEventListener("visibilitychange", onVisible);
     return () => {
       cancelled = true;
       clearInterval(timer);
+      document.removeEventListener("visibilitychange", onVisible);
     };
+  }, []);
+
+  // Restore the last chosen place after a reload.
+  useEffect(() => {
+    const saved = loadLastPlace();
+    if (!saved) return;
+    skipSuggest.current = true;
+    setQuery(saved.name);
+    choose(async () => saved);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   // Animation runs by itself
@@ -85,7 +115,9 @@ export default function Home() {
     setSuggestions([]);
     try {
       const place = await locate();
-      setSelected({ place, forecast: await getForecast(place.lat, place.lon) });
+      const forecast = await getForecast(place.lat, place.lon);
+      setSelected({ place, forecast });
+      saveLastPlace(place);
     } catch (err) {
       setError(err instanceof Error ? err.message : "משהו השתבש.");
     } finally {
